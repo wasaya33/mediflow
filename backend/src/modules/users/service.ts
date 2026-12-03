@@ -1,3 +1,4 @@
+import { randomBytes } from "crypto";
 import bcrypt from "bcryptjs";
 import { Prisma } from "@prisma/client";
 import { prisma } from "../../config/db";
@@ -27,6 +28,20 @@ const userSafeSelect = {
   createdAt: true,
   updatedAt: true,
 };
+
+/**
+ * Generate a random temporary password for a user created without one.
+ * 12 random bytes encode to 16 base64url characters (~96 bits of entropy).
+ * Regenerates until the result also meets the password policy (lowercase,
+ * uppercase and a digit), which happens within a few tries at most.
+ */
+function generateTemporaryPassword(): string {
+  let password: string;
+  do {
+    password = randomBytes(12).toString("base64url");
+  } while (!/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/\d/.test(password));
+  return password;
+}
 
 export class UserService {
   /**
@@ -113,8 +128,9 @@ export class UserService {
       );
     }
 
-    // Set initial password (provided or secure auto-generated temporary password)
-    const initialPassword = data.password || "TempPass123!";
+    // Use the admin-provided password, or a random temporary one that is
+    // returned once in the response so the admin can hand it to the user
+    const initialPassword = data.password || generateTemporaryPassword();
     const passwordHash = await bcrypt.hash(initialPassword, env.BCRYPT_SALT_ROUNDS);
 
     const user = await prisma.user.create({
