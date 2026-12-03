@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { UserRole } from "@prisma/client";
+import { newPasswordSchema } from "../../shared/utils/password";
 
 /**
  * Schema for creating a new user within an organization.
@@ -29,11 +30,7 @@ export const createUserSchema = z.object({
     .max(20, "Phone number cannot exceed 20 characters")
     .optional(),
 
-  password: z
-    .string()
-    .min(8, "Password must be at least 8 characters long")
-    .max(100, "Password cannot exceed 100 characters")
-    .optional(),
+  password: newPasswordSchema("Password").optional(),
 });
 
 /**

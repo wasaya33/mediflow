@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { newPasswordSchema } from "../../shared/utils/password";
 
 /**
  * Schema for organization registration + initial ORG_ADMIN user creation.
@@ -33,14 +34,7 @@ export const registerSchema = z.object({
     .toLowerCase()
     .email("Please provide a valid email address"),
 
-  password: z
-    .string()
-    .min(8, "Password must be at least 8 characters long")
-    .max(100, "Password cannot exceed 100 characters")
-    .regex(
-      /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/,
-      "Password must contain at least one uppercase letter, one lowercase letter, and one number"
-    ),
+  password: newPasswordSchema("Password"),
 });
 
 /**
@@ -80,14 +74,7 @@ export const updateProfileSchema = z.object({
 export const changePasswordSchema = z
   .object({
     currentPassword: z.string().min(1, "Current password is required"),
-    newPassword: z
-      .string()
-      .min(8, "New password must be at least 8 characters long")
-      .max(100, "New password cannot exceed 100 characters")
-      .regex(
-        /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/,
-        "New password must contain at least one uppercase letter, one lowercase letter, and one number"
-      ),
+    newPassword: newPasswordSchema("New password"),
   })
   .refine((data) => data.currentPassword !== data.newPassword, {
     message: "New password must be different from the current password",
