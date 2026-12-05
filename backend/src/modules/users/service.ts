@@ -1,8 +1,9 @@
 import { randomBytes } from "crypto";
 import bcrypt from "bcryptjs";
-import { Prisma } from "@prisma/client";
+import { Prisma, UserRole } from "@prisma/client";
 import { prisma } from "../../config/db";
 import { env } from "../../config/env";
+import { Role } from "../../config/constants";
 import {
   ConflictError,
   NotFoundError,
@@ -41,6 +42,31 @@ function generateTemporaryPassword(): string {
     password = randomBytes(12).toString("base64url");
   } while (!/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/\d/.test(password));
   return password;
+}
+
+/**
+ * PLATFORM_ADMIN is reserved for MediFlow staff and bypasses every role check,
+ * so organization admins must not be able to grant it, including to
+ * themselves. Only an existing platform admin may grant or remove it.
+ *
+ * @param actorRole - Role of the user making the change
+ * @param fromRole - The target user's current role (undefined when creating)
+ * @param toRole - The role being assigned (undefined when it is not changing)
+ * @throws ForbiddenError if a non-platform-admin grants or removes PLATFORM_ADMIN
+ */
+function assertCanAssignRole(
+  actorRole: Role,
+  fromRole: UserRole | undefined,
+  toRole: UserRole | undefined
+): void {
+  if (toRole === undefined || toRole === fromRole) return;
+  if (actorRole === UserRole.PLATFORM_ADMIN) return;
+
+  if (toRole === UserRole.PLATFORM_ADMIN || fromRole === UserRole.PLATFORM_ADMIN) {
+    throw new ForbiddenError(
+      "Only platform administrators can grant or remove the PLATFORM_ADMIN role."
+    );
+  }
 }
 
 export class UserService {
@@ -111,7 +137,14 @@ export class UserService {
   /**
    * Create a new user inside the organization.
    */
-  async createUser(orgId: string, createdById: string, data: CreateUserInput) {
+  async createUser(
+    orgId: string,
+    createdById: string,
+    data: CreateUserInput,
+    creatorRole: Role
+  ) {
+    assertCanAssignRole(creatorRole, undefined, data.role);
+
     const normalizedEmail = data.email.toLowerCase().trim();
 
     // Check if email is already taken in this organization
@@ -175,7 +208,8 @@ export class UserService {
     orgId: string,
     userId: string,
     data: UpdateUserInput,
-    updatedById: string
+    updatedById: string,
+    updaterRole: Role
   ) {
     const existing = await prisma.user.findFirst({
       where: {
@@ -192,6 +226,8 @@ export class UserService {
     if (userId === updatedById && data.isActive === false) {
       throw new ForbiddenError("You cannot deactivate your own account.");
     }
+
+    assertCanAssignRole(updaterRole, existing.role, data.role);
 
     const updated = await prisma.user.update({
       where: { id: userId },

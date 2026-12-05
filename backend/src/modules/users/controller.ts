@@ -31,19 +31,24 @@ export class UserController {
 
   create = async (req: Request, res: Response) => {
     const orgId = req.organizationId;
-    const currentUserId = req.user?.userId;
-    if (!orgId || !currentUserId) {
+    const currentUser = req.user;
+    if (!orgId || !currentUser) {
       throw new UnauthorizedError("Authentication and organization context required.");
     }
 
-    const result = await userService.createUser(orgId, currentUserId, req.body);
+    const result = await userService.createUser(
+      orgId,
+      currentUser.userId,
+      req.body,
+      currentUser.role
+    );
     success(res, result, "User created successfully", 201);
   };
 
   update = async (req: Request, res: Response) => {
     const orgId = req.organizationId;
-    const currentUserId = req.user?.userId;
-    if (!orgId || !currentUserId) {
+    const currentUser = req.user;
+    if (!orgId || !currentUser) {
       throw new UnauthorizedError("Authentication and organization context required.");
     }
 
@@ -52,7 +57,8 @@ export class UserController {
       orgId,
       targetUserId,
       req.body,
-      currentUserId
+      currentUser.userId,
+      currentUser.role
     );
     success(res, updated, "User updated successfully", 200);
   };
