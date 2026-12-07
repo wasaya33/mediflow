@@ -51,10 +51,7 @@ function handlePrismaError(
       // Query interpretation error
       return new AppError("Query error: invalid data provided.", 400);
     default:
-      logger.error(`Unhandled Prisma error [${err.code}]`, {
-        message: err.message,
-        meta: err.meta,
-      });
+      // Logged once by errorHandler, including the original code and meta
       return new AppError("A database error occurred.", 500);
   }
 }
@@ -176,7 +173,6 @@ export function errorHandler(
   } else if (err instanceof Prisma.PrismaClientInitializationError) {
     // Prisma connection error
     appError = new AppError("Database connection failed.", 503);
-    logger.error("Prisma initialization error", err.message);
   } else if (isBodyParserError(err)) {
     // Malformed JSON, oversized payload, unsupported charset, etc.
     appError = handleBodyParserError(err);
@@ -187,18 +183,18 @@ export function errorHandler(
       500
     );
     appError.stack = err.stack;
-    logger.error(`[${req.method}] ${req.path} → 500 Unhandled Error:`, err);
   }
 
   const { requestId } = req;
 
-  // --- Log the error ---
+  // --- Log the error (exactly once per request) ---
   if (appError.statusCode >= 500 || !appError.isOperational) {
-    // Log full details for server errors
+    // Log the ORIGINAL error, not the normalized AppError: the AppError holds
+    // the client-facing message (often generic), while the original keeps the
+    // real message, stack and fields such as Prisma's code and meta.
     logger.error(`[${req.method}] ${req.path} → ${appError.statusCode}`, {
       requestId,
-      message: appError.message,
-      stack: appError.stack,
+      error: err,
     });
   } else {
     // Log brief info for client errors
