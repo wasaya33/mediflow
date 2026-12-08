@@ -69,6 +69,24 @@ function assertCanAssignRole(
   }
 }
 
+/**
+ * Only a platform admin may deactivate or reactivate a PLATFORM_ADMIN
+ * account. Otherwise an organization admin could lock MediFlow staff out of
+ * their organization, or re-enable a staff account the platform team had
+ * disabled.
+ *
+ * @param actorRole - Role of the user making the change
+ * @param targetRole - Current role of the account being (de)activated
+ * @throws ForbiddenError if a non-platform-admin targets a PLATFORM_ADMIN
+ */
+function assertCanChangeActiveStatus(actorRole: Role, targetRole: UserRole): void {
+  if (targetRole === UserRole.PLATFORM_ADMIN && actorRole !== UserRole.PLATFORM_ADMIN) {
+    throw new ForbiddenError(
+      "Only platform administrators can activate or deactivate a platform administrator account."
+    );
+  }
+}
+
 export class UserService {
   /**
    * List users in the organization with pagination and filters.
@@ -229,6 +247,10 @@ export class UserService {
 
     assertCanAssignRole(updaterRole, existing.role, data.role);
 
+    if (data.isActive !== undefined && data.isActive !== existing.isActive) {
+      assertCanChangeActiveStatus(updaterRole, existing.role);
+    }
+
     const updated = await prisma.user.update({
       where: { id: userId },
       data: {
@@ -269,7 +291,12 @@ export class UserService {
   /**
    * Soft-delete (deactivate) a user within the organization.
    */
-  async deleteUser(orgId: string, userId: string, requestedById: string) {
+  async deleteUser(
+    orgId: string,
+    userId: string,
+    requestedById: string,
+    requesterRole: Role
+  ) {
     const existing = await prisma.user.findFirst({
       where: {
         id: userId,
@@ -284,6 +311,8 @@ export class UserService {
     if (userId === requestedById) {
       throw new ForbiddenError("You cannot deactivate your own account.");
     }
+
+    assertCanChangeActiveStatus(requesterRole, existing.role);
 
     const deactivated = await prisma.user.update({
       where: { id: userId },

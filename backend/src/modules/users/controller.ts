@@ -65,8 +65,8 @@ export class UserController {
 
   deactivate = async (req: Request, res: Response) => {
     const orgId = req.organizationId;
-    const currentUserId = req.user?.userId;
-    if (!orgId || !currentUserId) {
+    const currentUser = req.user;
+    if (!orgId || !currentUser) {
       throw new UnauthorizedError("Authentication and organization context required.");
     }
 
@@ -74,7 +74,8 @@ export class UserController {
     const deactivated = await userService.deleteUser(
       orgId,
       targetUserId,
-      currentUserId
+      currentUser.userId,
+      currentUser.role
     );
     success(res, deactivated, "User deactivated successfully", 200);
   };
