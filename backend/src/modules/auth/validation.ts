@@ -47,7 +47,13 @@ export const loginSchema = z.object({
     .toLowerCase()
     .email("Please provide a valid email address"),
 
-  password: z.string().min(1, "Password is required"),
+  // No stored password can exceed 100 characters (the longest limit any
+  // version of the password rules allowed), so 256 leaves headroom while
+  // rejecting multi-megabyte inputs before bcrypt has to process them.
+  password: z
+    .string()
+    .min(1, "Password is required")
+    .max(256, "Password cannot exceed 256 characters"),
 });
 
 /**
