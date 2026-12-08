@@ -17,6 +17,31 @@ import {
   ChangePasswordInput,
 } from "./validation";
 import { AUTH_BYPASS_ENABLED, DEV_BYPASS_USER } from "../../middlewares/auth";
+import { logger } from "../../shared/utils/logger";
+
+/**
+ * Undo the organization created by a registration whose admin user could not
+ * be created. Without this, the organization would keep its slug taken with
+ * no user able to sign in to it, so retrying the same registration would
+ * fail forever with "Organization identifier is already taken".
+ *
+ * This is a compensating delete rather than a transaction because MongoDB
+ * transactions require a replica set, which deployments are not required to
+ * run. If the delete itself fails, the original error is still what the
+ * client gets; the leftover organization is logged for manual cleanup.
+ */
+async function removeOrganizationAfterFailedRegistration(
+  organizationId: string
+): Promise<void> {
+  try {
+    await prisma.organization.delete({ where: { id: organizationId } });
+  } catch (error) {
+    logger.error(
+      "Could not remove organization after failed registration; its slug stays taken until it is deleted manually",
+      { organizationId, error }
+    );
+  }
+}
 
 /**
  * Hash compared against when a login email is not registered, so that path
@@ -60,7 +85,9 @@ export class AuthService {
     // 3. Hash password
     const passwordHash = await bcrypt.hash(data.password, env.BCRYPT_SALT_ROUNDS);
 
-    // 4. Create Organization and initial User
+    // 4. Create Organization, then its initial User. These are two separate
+    // writes (see removeOrganizationAfterFailedRegistration), so if the user
+    // cannot be created, the organization is deleted again.
     const organization = await prisma.organization.create({
       data: {
         name: data.orgName.trim(),
@@ -69,27 +96,32 @@ export class AuthService {
       },
     });
 
-    const user = await prisma.user.create({
-      data: {
-        organizationId: organization.id,
-        name: data.name.trim(),
-        email: normalizedEmail,
-        passwordHash,
-        role: UserRole.ORG_ADMIN,
-        isActive: true,
-      },
-      select: {
-        id: true,
-        organizationId: true,
-        name: true,
-        email: true,
-        role: true,
-        phone: true,
-        isActive: true,
-        createdAt: true,
-        updatedAt: true,
-      },
-    });
+    const user = await prisma.user
+      .create({
+        data: {
+          organizationId: organization.id,
+          name: data.name.trim(),
+          email: normalizedEmail,
+          passwordHash,
+          role: UserRole.ORG_ADMIN,
+          isActive: true,
+        },
+        select: {
+          id: true,
+          organizationId: true,
+          name: true,
+          email: true,
+          role: true,
+          phone: true,
+          isActive: true,
+          createdAt: true,
+          updatedAt: true,
+        },
+      })
+      .catch(async (error: unknown) => {
+        await removeOrganizationAfterFailedRegistration(organization.id);
+        throw error;
+      });
 
     // 5. Create AuditLogs for onboarding traceability
     await prisma.auditLog.createMany({
