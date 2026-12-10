@@ -209,7 +209,9 @@ export class EncounterService {
       );
     }
 
-    // If linked to an appointment, validate and update appointment status if needed
+    // If linked to an appointment, validate it now; its status is updated
+    // only after the encounter has been saved (see below)
+    let shouldCompleteAppointment = false;
     if (data.appointmentId) {
       const appointment = await prisma.appointment.findFirst({
         where: {
@@ -230,13 +232,7 @@ export class EncounterService {
         );
       }
 
-      // Automatically mark appointment as completed if it was scheduled
-      if (appointment.status === AppointmentStatus.SCHEDULED) {
-        await prisma.appointment.update({
-          where: { id: appointment.id },
-          data: { status: AppointmentStatus.COMPLETED },
-        });
-      }
+      shouldCompleteAppointment = appointment.status === AppointmentStatus.SCHEDULED;
     }
 
     const encounter = await prisma.encounter.create({
@@ -276,6 +272,16 @@ export class EncounterService {
         },
       },
     });
+
+    // Mark a scheduled appointment as completed only now that its encounter
+    // exists. Doing it first left the appointment COMPLETED with no encounter
+    // (so nothing to bill) whenever creating the encounter failed.
+    if (shouldCompleteAppointment && data.appointmentId) {
+      await prisma.appointment.update({
+        where: { id: data.appointmentId },
+        data: { status: AppointmentStatus.COMPLETED },
+      });
+    }
 
     // Audit log
     await prisma.auditLog.create({
