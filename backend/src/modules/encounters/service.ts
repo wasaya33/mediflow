@@ -281,6 +281,21 @@ export class EncounterService {
         where: { id: data.appointmentId },
         data: { status: AppointmentStatus.COMPLETED },
       });
+
+      // Audit the status change like the other appointment status changes
+      // (CANCEL, NO_SHOW), linking it to the encounter that caused it
+      await prisma.auditLog.create({
+        data: {
+          organizationId: orgId,
+          userId,
+          action: "COMPLETE",
+          entity: "Appointment",
+          entityId: data.appointmentId,
+          beforeValues: JSON.stringify({ status: AppointmentStatus.SCHEDULED }),
+          afterValues: JSON.stringify({ status: AppointmentStatus.COMPLETED }),
+          metadata: { encounterId: encounter.id },
+        },
+      });
     }
 
     // Audit log
