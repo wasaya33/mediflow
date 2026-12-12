@@ -63,15 +63,9 @@ export const updateUserSchema = z.object({
  * Schema for querying and paginating user lists.
  */
 export const userQuerySchema = z.object({
-  page: z
-    .string()
-    .optional()
-    .transform((val) => (val ? Math.max(1, parseInt(val, 10)) : 1)),
+  page: z.coerce.number().int().positive().default(1),
 
-  limit: z
-    .string()
-    .optional()
-    .transform((val) => (val ? Math.min(100, Math.max(1, parseInt(val, 10))) : 20)),
+  limit: z.coerce.number().int().positive().max(100).default(20),
 
   search: z
     .string()
