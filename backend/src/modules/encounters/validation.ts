@@ -28,7 +28,11 @@ export const createEncounterSchema = z.object({
   status: z.string().trim().default("COMPLETED"),
 });
 
+// Zod 4 still applies a field's .default() inside .partial(), so an update
+// that omitted status would silently reset it to "COMPLETED". Redeclare the
+// field without a default so omitted fields stay untouched.
 export const updateEncounterSchema = createEncounterSchema
+  .extend({ status: z.string().trim() })
   .partial();
 
 export const encounterQuerySchema = z.object({

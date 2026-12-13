@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+const relationshipSchema = z.enum(["Self", "Spouse", "Child", "Other"]);
+
 export const createInsuranceSchema = z.object({
   patientId: z.string().trim().min(1, "Patient ID is required"),
   insurerName: z.string().trim().min(1, "Insurer name is required"),
@@ -19,12 +21,17 @@ export const createInsuranceSchema = z.object({
     .refine((val) => !val || !isNaN(Date.parse(val)), {
       message: "Valid expiration date (ISO format) is required",
     }),
-  relationship: z.enum(["Self", "Spouse", "Child", "Other"]).default("Self"),
+  relationship: relationshipSchema.default("Self"),
   copay: z.coerce.number().min(0, "Copay must be a positive number").optional(),
   deductible: z.coerce.number().min(0, "Deductible must be a positive number").optional(),
 });
 
-export const updateInsuranceSchema = createInsuranceSchema.partial();
+// Zod 4 still applies a field's .default() inside .partial(), so an update
+// that omitted relationship would silently reset it to "Self". Redeclare the
+// field without a default so omitted fields stay untouched.
+export const updateInsuranceSchema = createInsuranceSchema
+  .extend({ relationship: relationshipSchema })
+  .partial();
 
 export type CreateInsuranceInput = z.infer<typeof createInsuranceSchema>;
 export type UpdateInsuranceInput = z.infer<typeof updateInsuranceSchema>;
