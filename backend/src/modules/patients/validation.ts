@@ -1,4 +1,10 @@
 import { z } from "zod";
+import { clearableOnUpdate } from "../../shared/utils/validation";
+
+const patientEmailSchema = z
+  .string()
+  .trim()
+  .email("Invalid email address format");
 
 export const addressSchema = z
   .object({
@@ -42,10 +48,7 @@ export const createPatientSchema = z.object({
     .trim()
     .min(7, "Phone number must be at least 7 characters")
     .max(20, "Phone number is too long"),
-  email: z
-    .string()
-    .trim()
-    .email("Invalid email address format")
+  email: patientEmailSchema
     .optional()
     .or(z.literal(""))
     .transform((val) => (val === "" ? undefined : val)),
@@ -57,6 +60,8 @@ export const createPatientSchema = z.object({
 export const updatePatientSchema = createPatientSchema
   .partial()
   .extend({
+    // "" removes the email instead of being ignored
+    email: clearableOnUpdate(patientEmailSchema),
     isActive: z.boolean().optional(),
   });
 

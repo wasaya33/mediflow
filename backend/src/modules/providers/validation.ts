@@ -1,4 +1,12 @@
 import { z } from "zod";
+import { clearableOnUpdate } from "../../shared/utils/validation";
+
+const npiSchema = z
+  .string()
+  .trim()
+  .regex(/^\d{10}$/, "NPI must be exactly 10 digits");
+
+const providerEmailSchema = z.string().trim().email("Invalid email format");
 
 export const providerAddressSchema = z
   .object({
@@ -19,19 +27,13 @@ export const createProviderSchema = z.object({
     .string()
     .trim()
     .min(2, "Last name must be at least 2 characters"),
-  npi: z
-    .string()
-    .trim()
-    .regex(/^\d{10}$/, "NPI must be exactly 10 digits")
+  npi: npiSchema
     .optional()
     .or(z.literal(""))
     .transform((val) => (val === "" ? undefined : val)),
   specialty: z.string().trim().optional(),
   phone: z.string().trim().optional(),
-  email: z
-    .string()
-    .trim()
-    .email("Invalid email format")
+  email: providerEmailSchema
     .optional()
     .or(z.literal(""))
     .transform((val) => (val === "" ? undefined : val)),
@@ -42,6 +44,9 @@ export const createProviderSchema = z.object({
 export const updateProviderSchema = createProviderSchema
   .partial()
   .extend({
+    // "" removes the NPI or email instead of being ignored
+    npi: clearableOnUpdate(npiSchema),
+    email: clearableOnUpdate(providerEmailSchema),
     isActive: z.boolean().optional(),
   });
 

@@ -1,6 +1,13 @@
 import { z } from "zod";
+import { clearableOnUpdate } from "../../shared/utils/validation";
 
 const relationshipSchema = z.enum(["Self", "Spouse", "Child", "Other"]);
+
+const expirationDateSchema = z
+  .string()
+  .refine((val) => !isNaN(Date.parse(val)), {
+    message: "Valid expiration date (ISO format) is required",
+  });
 
 export const createInsuranceSchema = z.object({
   patientId: z.string().trim().min(1, "Patient ID is required"),
@@ -31,7 +38,11 @@ export const createInsuranceSchema = z.object({
 // field without a default so omitted fields stay untouched.
 export const updateInsuranceSchema = createInsuranceSchema
   .extend({ relationship: relationshipSchema })
-  .partial();
+  .partial()
+  .extend({
+    // "" removes the expiration date instead of being ignored
+    expirationDate: clearableOnUpdate(expirationDateSchema),
+  });
 
 export type CreateInsuranceInput = z.infer<typeof createInsuranceSchema>;
 export type UpdateInsuranceInput = z.infer<typeof updateInsuranceSchema>;
