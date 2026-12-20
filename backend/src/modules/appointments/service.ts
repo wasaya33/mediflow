@@ -9,6 +9,36 @@ import {
 import { AppointmentStats } from "./types";
 import { logger } from "../../shared/utils/logger";
 
+/** Wording for each status, read as "already ___" or "cannot be ___". */
+const STATUS_WORDING: Record<AppointmentStatus, string> = {
+  [AppointmentStatus.SCHEDULED]: "scheduled",
+  [AppointmentStatus.COMPLETED]: "completed",
+  [AppointmentStatus.CANCELLED]: "cancelled",
+  [AppointmentStatus.NO_SHOW]: "marked as a no-show",
+};
+
+/**
+ * Cancelling and marking a no-show are only valid for an appointment that
+ * is still scheduled; once it is completed, cancelled or a no-show its
+ * outcome is final. The UI only offers these actions on scheduled
+ * appointments, but a stale page or a direct API call could otherwise
+ * overwrite a completed visit, which already has an encounter documented.
+ */
+function assertStillScheduled(
+  current: AppointmentStatus,
+  target: AppointmentStatus
+): void {
+  if (current === AppointmentStatus.SCHEDULED) return;
+
+  if (current === target) {
+    throw new ValidationError(`Appointment is already ${STATUS_WORDING[current]}.`);
+  }
+
+  throw new ValidationError(
+    `Appointment is already ${STATUS_WORDING[current]}, so it cannot be ${STATUS_WORDING[target]}.`
+  );
+}
+
 export class AppointmentService {
   /**
    * Fetch paginated list of appointments with filters.
@@ -364,9 +394,7 @@ export class AppointmentService {
       );
     }
 
-    if (existing.status === AppointmentStatus.CANCELLED) {
-      throw new ValidationError("Appointment is already cancelled.");
-    }
+    assertStillScheduled(existing.status, AppointmentStatus.CANCELLED);
 
     const updated = await prisma.appointment.update({
       where: { id: appointmentId },
@@ -408,6 +436,8 @@ export class AppointmentService {
         `Appointment with ID '${appointmentId}' not found.`
       );
     }
+
+    assertStillScheduled(existing.status, AppointmentStatus.NO_SHOW);
 
     const updated = await prisma.appointment.update({
       where: { id: appointmentId },
