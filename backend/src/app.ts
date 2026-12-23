@@ -115,6 +115,7 @@ app.use(cookieParser(env.COOKIE_SECRET));
  * GET /api/health
  */
 app.get(`${API_PREFIX}/health`, (_req: Request, res: Response) => {
+  res.set("Cache-Control", "no-store");
   res.status(200).json({
     success: true,
     message: "MediFlow API is running",
@@ -136,6 +137,7 @@ app.get(`${API_PREFIX}/health/ready`, async (_req: Request, res: Response) => {
   const database = await checkDatabaseHealth();
   const isReady = database.status === "up";
 
+  res.set("Cache-Control", "no-store");
   res.status(isReady ? 200 : 503).json({
     success: isReady,
     message: isReady
