@@ -120,6 +120,7 @@ app.get(`${API_PREFIX}/health`, (_req: Request, res: Response) => {
     success: true,
     message: "MediFlow API is running",
     timestamp: new Date().toISOString(),
+    uptimeSeconds: Math.floor(process.uptime()),
     environment: env.NODE_ENV,
     version: process.env["npm_package_version"] ?? "1.0.0",
   });
