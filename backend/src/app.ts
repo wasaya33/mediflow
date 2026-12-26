@@ -156,6 +156,7 @@ app.get(`${API_PREFIX}/health/ready`, async (_req: Request, res: Response) => {
  * GET /
  */
 app.get("/", (_req: Request, res: Response) => {
+  res.set("Cache-Control", "no-store");
   res.status(200).json({
     success: true,
     message: "Welcome to MediFlow API — Medical Billing Platform",
