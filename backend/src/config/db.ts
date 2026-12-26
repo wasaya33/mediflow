@@ -148,12 +148,19 @@ export async function checkDatabaseHealth(
   timeoutMs: number = DB_HEALTH_TIMEOUT_MS
 ): Promise<DatabaseHealth> {
   const startedAt = Date.now();
+  const effectiveTimeoutMs =
+    Number.isFinite(timeoutMs) && timeoutMs > 0
+      ? Math.floor(timeoutMs)
+      : DB_HEALTH_TIMEOUT_MS;
   let timer: NodeJS.Timeout | undefined;
 
   const timeout = new Promise<never>((_resolve, reject) => {
     timer = setTimeout(
-      () => reject(new Error(`Database ping timed out after ${timeoutMs}ms`)),
-      timeoutMs
+      () =>
+        reject(
+          new Error(`Database ping timed out after ${effectiveTimeoutMs}ms`)
+        ),
+      effectiveTimeoutMs
     );
     timer.unref();
   });
